@@ -1,0 +1,6 @@
+nimTitle	transport	cps/tls/private/transport.html	module cps/tls/private/transport		0
+nim	TlsCertificateError	cps/tls/private/transport.html#TlsCertificateError	object TlsCertificateError		13
+nim	TlsTransport	cps/tls/private/transport.html#TlsTransport	type TlsTransport		17
+nim	shutdownWrite	cps/tls/private/transport.html#shutdownWrite,TlsTransport	proc shutdownWrite(tls: TlsTransport)		59
+nim	initTransport	cps/tls/private/transport.html#initTransport,TlsTransport,TcpStream,SslPtr,SslCtx	proc initTransport(tls: TlsTransport; tcp: TcpStream; ssl: SslPtr;\n              ownedCtx: SslCtx = nil)		214
+nim	handshake	cps/tls/private/transport.html#handshake,T,F	proc handshake[T: TlsTransport; F](tls: T; fut: F; verifyPeer = false)		236

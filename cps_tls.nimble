@@ -16,7 +16,9 @@ task docs, "Generate the HTML API reference":
 
 task test, "Run the project test suite":
   exec "nim c -r tests/http/test_fingerprint.nim"
+  exec "nim c -r tests/http/test_tls_transport.nim"
 
 task testMms, "Run TLS under ARC, ORC, and AtomicARC":
   for mm in ["arc", "orc", "atomicArc"]:
     exec "nim c -r --threads:on --mm:" & mm & " tests/http/test_fingerprint.nim"
+    exec "nim c -r --threads:on --mm:" & mm & " tests/http/test_tls_transport.nim"

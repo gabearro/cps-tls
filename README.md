@@ -38,7 +38,7 @@ import cps/tls/client
 
 proc fetch(): CpsVoidFuture {.cps.} =
   let tcp = await tcpConnect("example.com", 443)
-  let tls = newTlsStream(tcp, "example.com", @["http/1.1"])
+  let tls = newTlsStream(tcp, "example.com", @["http/1.1"], verifyPeer = true)
   await tls.tlsConnect()
 
   await tls.AsyncStream.write(
@@ -55,6 +55,17 @@ runCps(fetch())
 `TlsStream` implements the same read, write, and close operations as every
 other CPS stream. `alpnProto` contains the negotiated protocol after the
 handshake.
+
+Set `verifyPeer = true` to check the certificate chain and destination
+hostname or IP address. If verification rejects the certificate,
+`tlsConnect` fails with `TlsCertificateError`, a subtype of `IOError`.
+Its `verifyCode` retains the native X.509 result after the stream closes.
+
+A stream supports one outstanding read and one outstanding write at a time.
+Serialize multiple writes to preserve message order. Closing the TLS stream
+fails pending operations. Cancelling an idle read leaves the stream usable.
+Cancelling a handshake or a blocked write closes the connection because the
+TLS library can still require the original operation to finish.
 
 ## TLS server
 

@@ -9,9 +9,8 @@
 
 import std/[nativesockets, net, openssl]
 import cps/runtime
-import cps/eventloop
 import cps/io/tcp
-import cps/io/streams
+import ./private/transport
 
 # Reuse the SSL_CTX_ctrl binding from client tls.nim for min proto version
 const SSL_CTRL_SET_MIN_PROTO_VERSION = 123.clong
@@ -29,28 +28,8 @@ type
     alpnWire*: seq[byte]  ## Wire-format of server preferred protocols
     alpnRooted: bool
 
-  TlsServerStream* = ref object of AsyncStream
-    ssl: SslPtr
+  TlsServerStream* = ref object of TlsTransport
     ctx: TlsServerContext
-    tcpStream*: TcpStream
-    connected: bool
-    alpnProto*: string  ## Negotiated ALPN protocol
-
-# ============================================================
-# Helper: ensure a closure runs on the reactor thread
-# ============================================================
-
-proc ensureOnReactor(cb: proc() {.closure.}) =
-  ## If called from a worker thread in MT mode, proxy to the reactor.
-  ## Otherwise, call directly.
-  let loop = getEventLoop()
-  if loop.shouldProxyToReactor():
-    loop.postToEventLoop(proc() {.closure, gcsafe.} =
-      {.cast(gcsafe).}:
-        cb()
-    )
-  else:
-    cb()
 
 # ============================================================
 # ALPN server callback
@@ -130,129 +109,9 @@ proc closeTlsServerContext*(ctx: TlsServerContext) =
     ctx.alpnRooted = false
     GC_unref(ctx)
 
-# ============================================================
-# AsyncStream vtable for TlsServerStream
-# ============================================================
-
-proc tlsServerStreamRead(s: AsyncStream, size: int): CpsFuture[string] =
-  let tls = TlsServerStream(s)
-  let fut = newCpsFuture[string]()
-  fut.pinFutureRuntime()
-  let loop = getEventLoop()
-
-  proc doRecv() =
-    var buf = newString(size)
-    let ret = SSL_read(tls.ssl, addr buf[0], size.cint)
-    if ret > 0:
-      buf.setLen(ret)
-      fut.complete(buf)
-    elif ret == 0:
-      fut.complete("")
-    else:
-      let err = SSL_get_error(tls.ssl, ret)
-      if err == SSL_ERROR_WANT_READ:
-        loop.registerRead(tls.tcpStream.fd, proc() =
-          loop.disarm(tls.tcpStream.fd)
-          doRecv()
-        )
-      elif err == SSL_ERROR_WANT_WRITE:
-        loop.registerWrite(tls.tcpStream.fd, proc() =
-          loop.disarm(tls.tcpStream.fd)
-          doRecv()
-        )
-      elif err == SSL_ERROR_ZERO_RETURN:
-        fut.complete("")
-      else:
-        fut.fail(newException(system.IOError, "TLS server read failed, SSL error: " & $err))
-
-  # SSL objects are not thread-safe. Ensure doRecv runs on the reactor.
-  ensureOnReactor(doRecv)
-  result = fut
-
-proc tlsServerStreamWrite(s: AsyncStream, data: string): CpsVoidFuture =
-  let tls = TlsServerStream(s)
-  let loop = getEventLoop()
-  var sent = 0
-  let totalLen = data.len
-
-  # Most TLS writes complete synchronously on nonblocking sockets. Avoid a
-  # future and closure allocation unless BoringSSL actually needs readiness.
-  if not loop.shouldProxyToReactor():
-    while sent < totalLen:
-      let ret = SSL_write(tls.ssl, cast[cstring](unsafeAddr data[sent]),
-                          (totalLen - sent).cint)
-      if ret > 0:
-        sent += ret
-      else:
-        let err = SSL_get_error(tls.ssl, ret)
-        if err == SSL_ERROR_WANT_READ or err == SSL_ERROR_WANT_WRITE:
-          break
-        return failedVoidFuture(newException(
-          system.IOError, "TLS server write failed, SSL error: " & $err
-        ))
-    if sent >= totalLen:
-      return cachedCompletedVoidFuture()
-
-  let fut = newCpsVoidFuture()
-  fut.pinFutureRuntime()
-
-  proc doSend() =
-    while sent < totalLen:
-      let remaining = totalLen - sent
-      let writePtr = cast[cstring](unsafeAddr data[sent])
-      let ret = SSL_write(tls.ssl, writePtr, remaining.cint)
-      if ret > 0:
-        sent += ret
-      else:
-        let err = SSL_get_error(tls.ssl, ret)
-        if err == SSL_ERROR_WANT_READ:
-          loop.registerRead(tls.tcpStream.fd, proc() =
-            loop.disarm(tls.tcpStream.fd)
-            doSend()
-          )
-          return
-        elif err == SSL_ERROR_WANT_WRITE:
-          loop.registerWrite(tls.tcpStream.fd, proc() =
-            loop.disarm(tls.tcpStream.fd)
-            doSend()
-          )
-          return
-        else:
-          fut.fail(newException(system.IOError, "TLS server write failed, SSL error: " & $err))
-          return
-    fut.complete()
-
-  # SSL objects are not thread-safe. Ensure doSend runs on the reactor.
-  ensureOnReactor(doSend)
-  result = fut
-
-proc tlsServerStreamClose(s: AsyncStream) =
-  let tls = TlsServerStream(s)
-  if tls.connected:
-    discard SSL_shutdown(tls.ssl)
-    tls.connected = false
-  SSL_free(tls.ssl)
-  tls.tcpStream.close()
-
-# ============================================================
-# TLS Accept (async handshake)
-# ============================================================
-
-proc getAlpnProtocol(tls: TlsServerStream): string =
-  var proto: cstring
-  var protoLen: cuint
-  SSL_get0_alpn_selected(tls.ssl, cast[ptr cstring](addr proto), addr protoLen)
-  if protoLen > 0 and not proto.isNil:
-    result = newString(protoLen)
-    copyMem(addr result[0], proto, protoLen)
-  else:
-    result = "http/1.1"
-
 proc tlsAccept*(ctx: TlsServerContext, tcpStream: TcpStream): CpsFuture[TlsServerStream] =
   ## Perform TLS server handshake asynchronously.
   let fut = newCpsFuture[TlsServerStream]()
-  fut.pinFutureRuntime()
-  let loop = getEventLoop()
 
   let ssl = SSL_new(ctx.sslCtx)
   if ssl.isNil:
@@ -261,41 +120,7 @@ proc tlsAccept*(ctx: TlsServerContext, tcpStream: TcpStream): CpsFuture[TlsServe
 
   discard SSL_set_fd(ssl, tcpStream.fd)
 
-  let tls = TlsServerStream(
-    ssl: ssl,
-    ctx: ctx,
-    tcpStream: tcpStream,
-    connected: false,
-    alpnProto: "",
-    closed: false
-  )
-  tls.readProc = tlsServerStreamRead
-  tls.writeProc = tlsServerStreamWrite
-  tls.closeProc = tlsServerStreamClose
-
-  proc doAccept() =
-    ErrClearError()
-    let ret = SSL_accept(tls.ssl)
-    if ret == 1:
-      tls.connected = true
-      tls.alpnProto = tls.getAlpnProtocol()
-      fut.complete(tls)
-      return
-
-    let err = SSL_get_error(tls.ssl, ret)
-    if err == SSL_ERROR_WANT_READ:
-      loop.registerRead(tls.tcpStream.fd, proc() =
-        loop.disarm(tls.tcpStream.fd)
-        doAccept()
-      )
-    elif err == SSL_ERROR_WANT_WRITE:
-      loop.registerWrite(tls.tcpStream.fd, proc() =
-        loop.disarm(tls.tcpStream.fd)
-        doAccept()
-      )
-    else:
-      fut.fail(newException(system.IOError, "TLS server handshake failed, SSL error: " & $err))
-
-  # SSL_accept must run on the reactor thread (SSL not thread-safe).
-  ensureOnReactor(doAccept)
-  return fut
+  let tls = TlsServerStream(ctx: ctx)
+  tls.initTransport(tcpStream, ssl)
+  tls.handshake(fut)
+  result = fut

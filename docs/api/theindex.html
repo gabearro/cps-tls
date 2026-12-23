@@ -25,7 +25,7 @@
   <div class="document" id="documentId">
     <div class="container">
       <h1 class="title">Index</h1>
-      Modules: <a href="cps/tls/boringssl.html">cps/tls/boringssl</a>, <a href="cps/tls/boringssl_compat.html">cps/tls/boringssl_compat</a>, <a href="cps/tls/client.html">cps/tls/client</a>, <a href="cps/tls/fingerprint.html">cps/tls/fingerprint</a>, <a href="cps/tls/server.html">cps/tls/server</a>.<br/><p /><h2>API symbols</h2>
+      Modules: <a href="cps/tls/boringssl.html">cps/tls/boringssl</a>, <a href="cps/tls/boringssl_compat.html">cps/tls/boringssl_compat</a>, <a href="cps/tls/client.html">cps/tls/client</a>, <a href="cps/tls/fingerprint.html">cps/tls/fingerprint</a>, <a href="cps/tls/private/transport.html">cps/tls/private/transport</a>, <a href="cps/tls/server.html">cps/tls/server</a>.<br/><p /><h2>API symbols</h2>
 <dl><dt><a name="boringSslChacha20HeaderProtectionMask" href="#boringSslChacha20HeaderProtectionMask"><span>boringSslChacha20HeaderProtectionMask:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
           data-doc-search-tag="boringssl_compat: proc boringSslChacha20HeaderProtectionMask(key: ptr uint8; keyLen: csize_t;
@@ -86,9 +86,19 @@
 <li><a class="reference external"
           data-doc-search-tag="fingerprint: proc firefoxProfile(): BrowserProfile" href="cps/tls/fingerprint.html#firefoxProfile">fingerprint: proc firefoxProfile(): BrowserProfile</a></li>
           </ul></dd>
+<dt><a name="handshake" href="#handshake"><span>handshake:</span></a></dt><dd><ul class="simple">
+<li><a class="reference external"
+          data-doc-search-tag="transport: proc handshake[T: TlsTransport; F](tls: T; fut: F; verifyPeer = false)" href="cps/tls/private/transport.html#handshake%2CT%2CF">transport: proc handshake[T: TlsTransport; F](tls: T; fut: F; verifyPeer = false)</a></li>
+          </ul></dd>
 <dt><a name="Http2Fingerprint" href="#Http2Fingerprint"><span>Http2Fingerprint:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
           data-doc-search-tag="fingerprint: type Http2Fingerprint" href="cps/tls/fingerprint.html#Http2Fingerprint">fingerprint: type Http2Fingerprint</a></li>
+          </ul></dd>
+<dt><a name="initTransport" href="#initTransport"><span>initTransport:</span></a></dt><dd><ul class="simple">
+<li><a class="reference external"
+          data-doc-search-tag="transport: proc initTransport(tls: TlsTransport; tcp: TcpStream; ssl: SslPtr;
+              ownedCtx: SslCtx = nil)" href="cps/tls/private/transport.html#initTransport%2CTlsTransport%2CTcpStream%2CSslPtr%2CSslCtx">transport: proc initTransport(tls: TlsTransport; tcp: TcpStream; ssl: SslPtr;
+              ownedCtx: SslCtx = nil)</a></li>
           </ul></dd>
 <dt><a name="newTlsServerContext" href="#newTlsServerContext"><span>newTlsServerContext:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
@@ -100,9 +110,13 @@
 <li><a class="reference external"
           data-doc-search-tag="client: proc newTlsStream(tcpStream: TcpStream; hostname: string;
              alpnProtocols: openArray[string] = @[&quot;h2&quot;, &quot;http/1.1&quot;];
-             fp: TlsFingerprint = nil): TlsStream" href="cps/tls/client.html#newTlsStream%2CTcpStream%2Cstring%2CopenArray%5Bstring%5D%2CTlsFingerprint">client: proc newTlsStream(tcpStream: TcpStream; hostname: string;
+             fp: TlsFingerprint = nil; verifyPeer = false): TlsStream" href="cps/tls/client.html#newTlsStream%2CTcpStream%2Cstring%2CopenArray%5Bstring%5D%2CTlsFingerprint">client: proc newTlsStream(tcpStream: TcpStream; hostname: string;
              alpnProtocols: openArray[string] = @[&quot;h2&quot;, &quot;http/1.1&quot;];
-             fp: TlsFingerprint = nil): TlsStream</a></li>
+             fp: TlsFingerprint = nil; verifyPeer = false): TlsStream</a></li>
+          </ul></dd>
+<dt><a name="shutdownWrite" href="#shutdownWrite"><span>shutdownWrite:</span></a></dt><dd><ul class="simple">
+<li><a class="reference external"
+          data-doc-search-tag="transport: proc shutdownWrite(tls: TlsTransport)" href="cps/tls/private/transport.html#shutdownWrite%2CTlsTransport">transport: proc shutdownWrite(tls: TlsTransport)</a></li>
           </ul></dd>
 <dt><a name="SSL_add_application_settings" href="#SSL_add_application_settings"><span>SSL_add_application_settings:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
@@ -178,6 +192,10 @@
     TlsServerStream]" href="cps/tls/server.html#tlsAccept%2CTlsServerContext%2CTcpStream">server: proc tlsAccept(ctx: TlsServerContext; tcpStream: TcpStream): CpsFuture[
     TlsServerStream]</a></li>
           </ul></dd>
+<dt><a name="TlsCertificateError" href="#TlsCertificateError"><span>TlsCertificateError:</span></a></dt><dd><ul class="simple">
+<li><a class="reference external"
+          data-doc-search-tag="transport: object TlsCertificateError" href="cps/tls/private/transport.html#TlsCertificateError">transport: object TlsCertificateError</a></li>
+          </ul></dd>
 <dt><a name="tlsConnect" href="#tlsConnect"><span>tlsConnect:</span></a></dt><dd><ul class="simple">
 <li><a class="reference external"
           data-doc-search-tag="client: proc tlsConnect(tls: TlsStream): CpsVoidFuture" href="cps/tls/client.html#tlsConnect%2CTlsStream">client: proc tlsConnect(tls: TlsStream): CpsVoidFuture</a></li>
@@ -202,11 +220,15 @@
 <li><a class="reference external"
           data-doc-search-tag="client: type TlsStream" href="cps/tls/client.html#TlsStream">client: type TlsStream</a></li>
           </ul></dd>
+<dt><a name="TlsTransport" href="#TlsTransport"><span>TlsTransport:</span></a></dt><dd><ul class="simple">
+<li><a class="reference external"
+          data-doc-search-tag="transport: type TlsTransport" href="cps/tls/private/transport.html#TlsTransport">transport: type TlsTransport</a></li>
+          </ul></dd>
 </dl>
       <div class="twelve-columns footer">
         <span class="nim-sprite"></span>
         <br>
-        <small style="color: var(--hint);">Made with Nim. Generated: 2026-08-26 19:53:42 UTC</small>
+        <small style="color: var(--hint);">Made with Nim. Generated: 2026-12-22 20:11:14 UTC</small>
       </div>
     </div>
   </div>
