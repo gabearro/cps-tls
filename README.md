@@ -26,7 +26,7 @@ protocols can use it exactly like a TCP stream.
 ## Install
 
 ```sh
-nimble install https://github.com/gabearro/cps-tls@2.1.5
+nimble install https://github.com/gabearro/cps-tls@2.1.6
 ```
 
 ## TLS client
