@@ -1,12 +1,12 @@
-version = "2.1.7"
+version = "3.0.0"
 author = "Gabriel Arrouye"
 description = "Async TLS client and server streams for the CPS Nim runtime."
 license = "MIT"
 srcDir = "src"
 skipDirs = @["tests", "examples", "benchmarks", ".github"]
 
-requires "nim >= 2.0.0"
-requires "https://github.com/gabearro/cps-runtime == 2.1.7"
+requires "nim >= 2.4.4"
+requires "https://github.com/gabearro/cps-runtime == 3.0.0"
 
 task checkDocs, "Verify developer documentation coverage":
   exec "python3 scripts/check_dev_docs.py"

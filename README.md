@@ -19,14 +19,14 @@ protocols can use it exactly like a TCP stream.
 
 ## Requirements
 
-- Nim 2.0 or newer
+- Nim 2.4.4 or newer
 - [cps-runtime](https://github.com/gabearro/cps-runtime)
 - OpenSSL 3 on macOS or the platform OpenSSL libraries on Linux
 
 ## Install
 
 ```sh
-nimble install https://github.com/gabearro/cps-tls@2.1.7
+nimble install https://github.com/gabearro/cps-tls@3.0.0
 ```
 
 ## TLS client
